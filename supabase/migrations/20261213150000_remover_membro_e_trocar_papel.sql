@@ -112,3 +112,17 @@ REVOKE EXECUTE ON FUNCTION public.set_member_role(uuid, public.app_role) FROM PU
 REVOKE EXECUTE ON FUNCTION public.remove_member(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_member_role(uuid, public.app_role) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.remove_member(uuid) TO authenticated;
+
+-- O org_id do perfil é o que dá acesso, então só o servidor pode mudar essa coluna. A política deixa
+-- cada um editar o próprio perfil, e sem isto a pessoa removida gravava o org_id de volta e entrava de novo.
+REVOKE INSERT, UPDATE ON public.profiles FROM anon, authenticated;
+GRANT UPDATE (name, title, timezone, avatar_url, onboarding_completed, onboarding_step)
+  ON public.profiles TO authenticated;
+
+-- Quem foi removido fica com org_id NULL, e a política de leitura mostrava esses perfis (nome e e-mail)
+-- até para quem não está logado.
+ALTER POLICY "Users can view profiles in own org" ON public.profiles TO authenticated;
+
+-- Nenhuma tela chama estas duas funções de criação da Organização, então elas ficam só para o servidor.
+REVOKE EXECUTE ON FUNCTION public.initialize_org_owner(uuid, uuid) FROM PUBLIC, anon, authenticated;
+REVOKE EXECUTE ON FUNCTION public.create_organization_for_user(uuid, text, text, jsonb) FROM PUBLIC, anon, authenticated;
